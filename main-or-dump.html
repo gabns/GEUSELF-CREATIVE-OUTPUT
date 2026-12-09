@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main or Dump? · A card game about your online selves</title>
+<!--
+  Main or Dump? · GEUSELF Y10 creative output
+  One self-contained file: no network, no modules, no libraries.
+  To edit the cards, scroll to the top of the <script> block (section 1).
+-->
+<style>
+/* =====================================================================
+   1. DESIGN TOKENS
+   ===================================================================== */
+:root {
+  --ink: #0d1117;
+  --ink-soft: #b8c0cc;          /* secondary text on dark bars */
+  --mint: #dcfcef;
+  --purple: #5b47e0;
+  --purple-d: #4232c2;
+  --purple-l: #ece9fd;
+  --green: #7cc36a;
+  --green-d: #3f7d33;
+  --sticky: #fff3a8;            /* "dump" sticky-note yellow */
+  --paper: #f5f3fc;
+  --text: #14161c;
+  --muted: #4b5160;
+  --radius: 18px;
+  /* Display font: rounded where the OS has one, plain bold sans otherwise */
+  --font-display: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Varela Round", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-hand: "Segoe Print", "Bradley Hand", "Marker Felt", "Chalkboard SE", "Comic Sans MS", cursive;
+}
+
+/* =====================================================================
+   2. BASE
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* Scales up on big (projected) screens, down on phones */
+html { font-size: clamp(16px, 0.8rem + 0.45vw, 23px); }
+body {
+  margin: 0; min-height: 100vh;
+  font-family: var(--font-body); color: var(--text); line-height: 1.5;
+  background: var(--paper);
+  background-image:
+    radial-gradient(circle at 8% 0%, #e4defe 0, transparent 38%),
+    radial-gradient(circle at 100% 100%, #d9f4e6 0, transparent 40%);
+  background-attachment: fixed;
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 0.5em; }
+h1 { font-size: clamp(2.4rem, 1.6rem + 3.5vw, 4.4rem); }
+h2 { font-size: clamp(1.5rem, 1.15rem + 1.4vw, 2.3rem); }
+h3 { font-size: 1.2rem; }
+p { margin: 0 0 1em; }
+a { color: var(--purple-d); }
+:focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+.eyebrow { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; color: var(--purple-d); margin-bottom: 0.4em; }
+.lede { font-size: 1.1rem; max-width: 40rem; }
+.ic { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -0.2em; }
+
+/* =====================================================================
+   3. LAYOUT: top bar + screens
+   ===================================================================== */
+.topbar { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem; background: var(--ink); color: #fff; }
+.brand { font: 800 1.05rem var(--font-display); background: none; border: 0; color: #fff; cursor: pointer; padding: 0.3rem 0.4rem; border-radius: 8px; }
+.brand span { color: var(--green); font-family: var(--font-hand); }
+.topbar :focus-visible { outline-color: var(--green); }
+.wrap { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.screen { animation: fade 0.3s ease; }
+
+/* =====================================================================
+   4. BUTTONS + FORM CONTROLS
+   ===================================================================== */
+.btn {
+  font: 800 1rem var(--font-display); border: 0; border-radius: 999px; padding: 0.75em 1.4em; cursor: pointer;
+  background: var(--purple); color: #fff; box-shadow: 0 4px 0 var(--purple-d);
+  transition: transform 0.1s, box-shadow 0.1s; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5em;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--purple-d); }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--purple-d); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.btn--ghost { background: #fff; color: var(--purple-d); box-shadow: 0 4px 0 #cdc6f6; border: 2px solid var(--purple); }
+.btn--ghost:hover { box-shadow: 0 6px 0 #cdc6f6; }
+.btn--green { background: var(--green); color: var(--ink); box-shadow: 0 4px 0 var(--green-d); }
+.btn--big { font-size: 1.2rem; padding: 0.85em 1.8em; }
+.btn--sm { font-size: 0.9rem; padding: 0.5em 1em; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.9rem; align-items: center; margin-top: 1.5rem; }
+.btn-row--center { justify-content: center; }
+
+.field { border: 0; padding: 0; margin: 0 0 1.6rem; }
+.field legend { font: 800 1.15rem var(--font-display); margin-bottom: 0.6rem; }
+/* Segmented radio pills */
+.seg { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: block; padding: 0.65em 1.2em; border-radius: 999px; border: 2px solid var(--ink); background: #fff; font-weight: 700; }
+.seg input:checked + span { background: var(--ink); color: #fff; }
+.seg input:focus-visible + span { outline: 3px solid var(--purple); outline-offset: 3px; }
+.names { list-style: none; padding: 0; margin: 0 0 0.8rem; display: grid; gap: 0.6rem; max-width: 26rem; }
+.names li { display: flex; gap: 0.5rem; align-items: center; }
+.names input { flex: 1; font: inherit; padding: 0.65em 0.9em; border: 2px solid var(--ink); border-radius: 12px; background: #fff; min-width: 0; }
+.names input:focus-visible { outline-offset: 1px; }
+.icon-btn { font: 700 1.3rem/1 var(--font-body); width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 2px solid var(--ink); background: #fff; cursor: pointer; flex: none; }
+
+/* =====================================================================
+   5. THE POST CARD (scenario / audience / prompt all share this look)
+   ===================================================================== */
+.post {
+  background: var(--mint); border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden;
+  max-width: 32rem; margin: 0 auto; box-shadow: 0 14px 30px -14px rgba(13, 17, 23, 0.55);
+  display: flex; flex-direction: column;
+}
+.post__head { background: var(--ink); color: #fff; display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 1rem; }
+.post__who { display: flex; flex-direction: column; line-height: 1.2; flex: 1; min-width: 0; }
+.post__who strong { font-size: 0.95rem; }
+.post__who small { color: var(--ink-soft); font-size: 0.8rem; }
+.avatar {
+  width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font: 800 0.72rem var(--font-display); color: var(--ink); background: var(--green); border: 2px solid #fff;
+}
+.avatar .ic { width: 1.3rem; height: 1.3rem; }
+.post__body { padding: 1.6rem 1.4rem; min-height: 9rem; display: flex; align-items: center; flex: 1; }
+.post__body p { font: 800 clamp(1.25rem, 1.05rem + 1vw, 1.8rem)/1.25 var(--font-display); margin: 0; color: var(--ink); }
+.post__foot { background: var(--ink); color: #fff; display: flex; gap: 1rem; padding: 0.6rem 1rem; }
+.post__foot .ic:last-child { margin-left: auto; }
+.post--audience .post__body { box-shadow: inset 0 6px 0 #ffb4a2; }
+.post--prompt .post__body { box-shadow: inset 0 6px 0 var(--purple); }
+.post--prompt .post__body p { font-size: clamp(1.1rem, 1rem + 0.6vw, 1.45rem); }
+.concept-tag { display: inline-block; background: var(--green); color: var(--ink); font: 800 0.78rem var(--font-display); padding: 0.2em 0.7em; border-radius: 999px; }
+
+/* Card-draw animation */
+.deal { animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.deal--2 { animation-delay: 0.12s; }
+@keyframes deal { from { opacity: 0; transform: translateY(28px) rotate(-3deg) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* =====================================================================
+   6. CHOICE BUTTONS: Main is polished, Dump is messy, by design
+   ===================================================================== */
+.ask { text-align: center; margin: 2rem 0 0.3rem; }
+.choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; max-width: 36rem; margin: 1.2rem auto 0; }
+@media (min-width: 56rem) { .choices { grid-template-columns: repeat(4, 1fr); max-width: none; } }
+.choice {
+  font: inherit; cursor: pointer; color: var(--ink); position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  padding: 1rem 0.75rem; min-height: 7rem; text-align: center;
+  border: 2px solid var(--ink); background: #fff; border-radius: 14px;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.choice .ic { width: 1.7rem; height: 1.7rem; }
+.choice b { font-size: 1.2rem; }
+.choice small { font-size: 0.85rem; color: var(--muted); }
+.choice:hover { transform: translateY(-3px); }
+.choice--main { background: linear-gradient(#fff, #f6f4ff); border-color: #c9c2f3; box-shadow: 0 8px 20px -10px rgba(91, 71, 224, 0.7); color: var(--purple-d); }
+.choice--main b { font-family: var(--font-display); letter-spacing: 0.03em; }
+.choice--dump {
+  background: var(--sticky); border-style: dashed; border-radius: 4px 16px 6px 12px;
+  transform: rotate(-2.5deg); box-shadow: 4px 5px 0 var(--ink); font-family: var(--font-hand);
+}
+.choice--dump:hover { transform: rotate(-1deg) translateY(-3px); }
+.choice--dump::before { /* a strip of tape */
+  content: ""; position: absolute; top: -11px; left: 50%; width: 3.4rem; height: 1.1rem;
+  background: rgba(124, 195, 106, 0.75); transform: translateX(-50%) rotate(5deg);
+}
+.choice--dump b { font-size: 1.35rem; }
+.choice--dump small { color: #3a3a3a; }
+.choice--both { background: linear-gradient(135deg, #fff 50%, var(--sticky) 50%); transform: rotate(1deg); box-shadow: 3px 4px 0 #c9c2f3; }
+.choice--both:hover { transform: rotate(0) translateY(-3px); }
+.choice--none { background: transparent; border: 2px dashed #7d8394; color: var(--muted); }
+.choice[aria-pressed="true"] { outline: 4px solid var(--purple); outline-offset: 4px; }
+.choice[aria-pressed="true"]::after {
+  content: "current pick"; position: absolute; bottom: -0.8rem; left: 50%; transform: translateX(-50%);
+  background: var(--purple); color: #fff; font: 800 0.7rem var(--font-body); padding: 0.15em 0.6em; border-radius: 999px; white-space: nowrap;
+}
+
+/* Where the post "landed" */
+.landed-wrap { display: grid; gap: 1.2rem; max-width: 36rem; margin: 0 auto 1.6rem; }
+.landed-wrap--two { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.landed { padding: 1rem 1.2rem; }
+.landed p { margin: 0.4rem 0 0; font-size: 1.1rem; }
+.landed__tag { font: 800 0.8rem var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; gap: 0.4em; }
+.landed--main { background: #fff; border-radius: 14px; border: 1px solid #d6d1f2; box-shadow: 0 10px 24px -12px rgba(91, 71, 224, 0.6); }
+.landed--main p { font-family: var(--font-display); font-weight: 700; }
+.landed--main .landed__tag { color: var(--purple-d); }
+.landed--dump { background: var(--sticky); border-radius: 3px; transform: rotate(-1.5deg); box-shadow: 4px 5px 0 var(--ink); font-family: var(--font-hand); }
+.landed--dump p { font-size: 1.15rem; }
+.landed--dump .landed__tag { font-family: var(--font-hand); text-transform: none; letter-spacing: 0; font-size: 1rem; }
+.landed--none { border: 2px dashed #8a90a0; border-radius: 14px; color: var(--muted); background: repeating-linear-gradient(-45deg, transparent 0 10px, rgba(0, 0, 0, 0.03) 10px 20px); }
+
+.say { display: flex; gap: 0.8rem; align-items: flex-start; background: var(--ink); color: #fff; border-radius: 14px; padding: 1rem 1.2rem; max-width: 36rem; margin: 0 auto 2rem; }
+.say .ic { width: 1.8rem; height: 1.8rem; color: var(--green); }
+.say p { margin: 0; font-size: 1.05rem; }
+
+/* =====================================================================
+   7. SCREEN-SPECIFIC
+   ===================================================================== */
+/* Home */
+.home { display: grid; gap: 2rem; align-items: center; min-height: 70vh; }
+@media (min-width: 52rem) { .home { grid-template-columns: 1.3fr 1fr; } }
+.title-dump { display: inline-block; font-family: var(--font-hand); background: var(--sticky); padding: 0 0.25em; transform: rotate(-3deg); box-shadow: 5px 6px 0 var(--ink); border: 2px dashed var(--ink); margin-left: 0.1em; }
+.title-or { font-size: 0.5em; color: var(--muted); vertical-align: middle; }
+.hero-cards { position: relative; min-height: 20rem; }
+.hero-cards .post { max-width: 18rem; transform: rotate(3deg); margin: 0 0 0 auto; }
+.hero-cards .post__body { min-height: 6rem; }
+.hero-cards .post__body p { font-size: 1.1rem; }
+.hero-note { position: absolute; left: 0; bottom: 0; width: 15rem; background: var(--sticky); padding: 1rem; font-family: var(--font-hand); font-size: 1.05rem; transform: rotate(-5deg); box-shadow: 5px 6px 0 var(--ink); border: 2px dashed var(--ink); }
+
+/* How to play */
+.steps { counter-reset: step; list-style: none; padding: 0; display: grid; gap: 1rem; max-width: 44rem; }
+.steps li { counter-increment: step; display: flex; gap: 1rem; align-items: flex-start; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 1rem; }
+.steps li::before { content: counter(step); font: 800 1.2rem var(--font-display); background: var(--purple); color: #fff; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.note { background: var(--purple-l); border-left: 5px solid var(--purple); padding: 1rem 1.2rem; border-radius: 0 12px 12px 0; max-width: 44rem; }
+
+/* Pass screen */
+.pass { display: grid; place-items: center; min-height: 65vh; text-align: center; }
+.pass-card { background: var(--ink); color: #fff; border-radius: 24px; padding: 2.5rem 2rem; max-width: 30rem; width: 100%; }
+.pass-card .eyebrow { color: var(--green); }
+.pass-card .ic { width: 3rem; height: 3rem; color: var(--green); margin-bottom: 0.6rem; }
+.pass-card h2 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.8rem); }
+.pass-card :focus-visible { outline-color: var(--green); }
+#pass-name { color: var(--green); }
+.stage { max-width: 50rem; margin: 0 auto; }
+.stage > h2 { text-align: center; }
+.stage > .eyebrow { text-align: center; }
+
+/* End / reflection */
+.results { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); margin: 1.5rem 0 3rem; }
+.result { background: #fff; border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
+.result__head { background: var(--ink); color: #fff; padding: 0.8rem 1rem; display: flex; gap: 0.7rem; align-items: center; }
+.result__head strong { font-size: 1.05rem; }
+.result__body { padding: 1rem; }
+.result__style { font: 800 1.5rem var(--font-display); color: var(--purple-d); margin: 0 0 0.2rem; }
+.result__line { margin-bottom: 0.8rem; }
+.tag { display: inline-block; background: var(--green); color: var(--ink); font: 800 0.78rem var(--font-display); padding: 0.2em 0.7em; border-radius: 999px; margin-bottom: 0.8rem; }
+.log { padding-left: 1.1rem; margin: 0.5rem 0 0; font-size: 0.92rem; }
+.log li { margin-bottom: 0.35rem; }
+details summary { cursor: pointer; font-weight: 700; color: var(--purple-d); margin-top: 0.8rem; }
+.takeaways { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-bottom: 2rem; }
+.takeaways li { background: var(--mint); border: 2px solid var(--ink); border-radius: 14px; padding: 1.1rem; }
+.takeaways p { margin: 0; }
+.questions { font-size: 1.1rem; max-width: 44rem; padding-left: 1.4rem; }
+.questions li { margin-bottom: 0.7rem; }
+.final-q { margin: 2rem auto 0; text-align: center; font: 800 clamp(1.6rem, 1.2rem + 2vw, 2.6rem)/1.2 var(--font-display); max-width: 40rem; }
+.final-q span { font-family: var(--font-hand); background: var(--sticky); padding: 0 0.2em; box-shadow: 4px 4px 0 var(--ink); display: inline-block; transform: rotate(-1.5deg); }
+
+/* Bars (results + survey) */
+.bars { display: grid; gap: 0.45rem; margin: 0.6rem 0 1rem; }
+.bar { display: grid; grid-template-columns: minmax(6rem, 40%) 1fr 2rem; gap: 0.6rem; align-items: center; font-size: 0.92rem; }
+.bar__track { background: #e6e3f5; border-radius: 99px; height: 0.85rem; overflow: hidden; }
+.bar__fill { display: block; height: 100%; background: var(--purple); border-radius: 99px; }
+.bar__num { font-weight: 800; text-align: right; }
+
+/* Behind the game */
+.section { margin: 2.8rem 0; }
+.concepts { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.concept { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 1.1rem; }
+.concept h3 { margin-bottom: 0.2em; }
+.concept .cite { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.6em; display: block; }
+.concept p { margin: 0; }
+.charts { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+.chart { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 1.1rem; }
+.chart h3 { font-size: 1.05rem; }
+.chart .insight { font-size: 0.92rem; margin: 0; color: var(--muted); }
+.stats { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-bottom: 1.2rem; }
+.stat { background: var(--ink); color: #fff; border-radius: 14px; padding: 1.1rem; }
+.stat b { display: block; font: 800 2.4rem/1 var(--font-display); color: var(--green); margin-bottom: 0.3rem; }
+.quotes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.quotes blockquote { margin: 0; background: var(--sticky); border: 2px dashed var(--ink); padding: 1rem; font-family: var(--font-hand); font-size: 1.05rem; box-shadow: 4px 4px 0 var(--ink); }
+.quotes blockquote:nth-child(odd) { transform: rotate(-1deg); }
+.quotes blockquote:nth-child(even) { transform: rotate(1deg); }
+.refs { padding-left: 0; list-style: none; }
+.refs li { padding-left: 2em; text-indent: -2em; margin-bottom: 0.6rem; }
+
+/* Print-cards screen (on-screen preview) */
+.deck .sheet { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); margin-bottom: 1rem; }
+.deck .post { max-width: none; width: 100%; box-shadow: none; }
+.deck .post__body { min-height: 8rem; padding: 0.9rem; }
+.deck .post__body p { font-size: 1rem; }
+.rules-page { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 1.2rem; margin-bottom: 1.5rem; }
+.rules-page ol, .rules-page ul { padding-left: 1.3rem; }
+.tally { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+.tally th, .tally td { border: 1px solid var(--ink); padding: 0.3rem 0.5rem; text-align: left; height: 1.9rem; }
+
+/* =====================================================================
+   8. REDUCED MOTION
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* =====================================================================
+   9. PRINT: only the deck prints, laid out as a cutting grid
+   ===================================================================== */
+@media print {
+  @page { margin: 10mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html { font-size: 10pt; }
+  body { background: #fff; }
+  .topbar, .no-print, .screen:not(#screen-print) { display: none !important; }
+  #screen-print { display: block !important; animation: none; }
+  .wrap { padding: 0; max-width: none; }
+  .rules-page { border: 0; padding: 0; margin: 0; break-after: page; page-break-after: always; font-size: 9.5pt; }
+  .rules-page h2 { font-size: 18pt; }
+  .rules-page h3 { font-size: 11pt; margin: 0.7em 0 0.3em; }
+  .rules-page p, .rules-page ol, .rules-page ul { margin-bottom: 0.4em; }
+  .rules-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  /* 9 cards per sheet; 62 x 84 mm fits both A4 and Letter */
+  .deck .sheet { display: grid; grid-template-columns: repeat(3, 62mm); grid-template-rows: repeat(3, 84mm); gap: 0; justify-content: center; margin: 0; }
+  .deck .sheet:not(:last-child) { break-after: page; page-break-after: always; }
+  .deck .cut { border: 1px dashed #888; padding: 2.5mm; break-inside: avoid; }
+  .deck .post { height: 100%; border-radius: 10px; border-width: 1.5px; }
+  .deck .post__head { padding: 2mm 3mm; gap: 2mm; }
+  .deck .avatar { width: 8mm; height: 8mm; font-size: 6pt; border-width: 1px; }
+  .deck .post__who strong { font-size: 8pt; }
+  .deck .post__who small { font-size: 6.5pt; }
+  .deck .post__body { padding: 3mm; min-height: 0; }
+  .deck .post__body p { font-size: 11pt; }
+  .deck .post--prompt .post__body p { font-size: 10pt; }
+  .deck .post__foot { padding: 1.5mm 3mm; gap: 2.5mm; }
+  .deck .post__foot .ic { width: 3.5mm; height: 3.5mm; }
+}
+</style>
+</head>
+<body>
+
+<!-- =====================================================================
+     ICON SPRITE: hand-drawn inline SVG, referenced with <use href="#i-…">
+     ===================================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/></symbol>
+  <symbol id="i-repost" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3l1.8 5.4L18 10l-5.2 1.6L11 17l-1.8-5.4L4 10l5.2-1.6z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></symbol>
+  <symbol id="i-scribble" viewBox="0 0 24 24"><path d="M3 17c2-4 4-9 6-9s-2 10 1 10 4-12 7-12-1 9 1 9 2-3 3-4"/></symbol>
+  <symbol id="i-both" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="3"/><rect x="9" y="9" width="12" height="12" rx="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 4.8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-mega" viewBox="0 0 24 24"><path d="M3 10v4h4l6 4V6L7 10z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+</svg>
+
+<header class="topbar no-print">
+  <button class="brand" data-action="home" aria-label="Main or Dump? Go to home screen">Main or <span>Dump?</span></button>
+</header>
+
+<main class="wrap">
+
+  <!-- ================================================================
+       HOME
+       ================================================================ -->
+  <section id="screen-home" class="screen home" aria-labelledby="home-title">
+    <div>
+      <p class="eyebrow">A pass-and-play card game · GEUSELF Y10</p>
+      <h1 id="home-title" tabindex="-1" data-focus>Main <span class="title-or">or</span> <span class="title-dump">Dump?</span></h1>
+      <p class="lede">A <b>dump account</b> (also called a finsta, spam or second account) is a smaller, usually private profile, often limited to Close Friends. The blurry photos, random rants and 3am thoughts go there, while the main account stays polished. Many of us run both. This game asks one question, card after card: <b>where would you post it, and who are you posting it for?</b></p>
+      <div class="btn-row">
+        <button class="btn btn--big" data-action="go" data-to="setup">Start</button>
+        <button class="btn btn--ghost" data-action="go" data-to="howto">How to Play</button>
+        <button class="btn btn--ghost" data-action="go" data-to="behind">Behind the Game</button>
+        <button class="btn btn--ghost" data-action="go" data-to="print">Print Cards</button>
+      </div>
+    </div>
+    <div class="hero-cards" aria-hidden="true">
+      <article class="post">
+        <header class="post__head"><span class="avatar">ME</span><span class="post__who"><strong>@main</strong><small>Tagaytay</small></span></header>
+        <div class="post__body"><p>golden hour, good company ✨</p></div>
+        <footer class="post__foot"><svg class="ic"><use href="#i-heart"/></svg><svg class="ic"><use href="#i-comment"/></svg><svg class="ic"><use href="#i-send"/></svg><svg class="ic"><use href="#i-save"/></svg></footer>
+      </article>
+      <div class="hero-note">@dump: me at 3am, pancit canton + existential crisis</div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       HOW TO PLAY
+       ================================================================ -->
+  <section id="screen-howto" class="screen" hidden aria-labelledby="howto-title">
+    <h2 id="howto-title" tabindex="-1" data-focus>How to Play</h2>
+    <ol class="steps">
+      <li><span>Gather <b>2–6 players</b> around one phone or laptop, or play <b>solo</b>.</span></li>
+      <li><span>Pass the device. On your turn, draw a <b>scenario card</b>: something that just happened to you.</span></li>
+      <li><span>Pick where it goes: <b>Main</b>, <b>Dump</b>, <b>Both</b> or <b>Don't post</b>. Then <b>explain why, out loud</b>.</span></li>
+      <li><span>Plot twist! On some turns, a <b>new follower</b> shows up. Keep your answer or change it.</span></li>
+      <li><span>Talk about the <b>discussion prompt</b> as a group for about a minute.</span></li>
+      <li><span>At the end, see everyone's <b>posting style</b> and reflect together.</span></li>
+    </ol>
+    <p class="note"><b>There are no right answers.</b> No pick makes you more fake or more real. The point is to notice <i>who</i> you picture when you post. Solo players: say your reasons out loud anyway, or jot them down.</p>
+    <div class="btn-row">
+      <button class="btn" data-action="go" data-to="setup">Start a game</button>
+      <button class="btn btn--ghost" data-action="back">Back</button>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       SETUP
+       ================================================================ -->
+  <section id="screen-setup" class="screen" hidden aria-labelledby="setup-title">
+    <h2 id="setup-title" tabindex="-1" data-focus>Set up your game</h2>
+    <form id="setup-form" novalidate>
+      <fieldset class="field">
+        <legend>Who's playing?</legend>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="group" checked><span>Group (2–6 players)</span></label>
+          <label><input type="radio" name="mode" value="solo"><span>Solo</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field" id="names-field">
+        <legend>Player names</legend>
+        <ol id="names" class="names"></ol>
+        <button type="button" class="btn btn--ghost btn--sm" data-action="add-player">+ Add player</button>
+      </fieldset>
+      <p id="solo-note" class="note" hidden>Solo mode: you play every card yourself. Say your reasons out loud or write them down, then read the prompts as questions to yourself.</p>
+      <fieldset class="field">
+        <legend>Game length</legend>
+        <div class="seg">
+          <label><input type="radio" name="length" value="2" checked><span>Short · 2 cards each</span></label>
+          <label><input type="radio" name="length" value="4"><span>Normal · 4 cards each</span></label>
+        </div>
+      </fieldset>
+      <div class="btn-row">
+        <button type="submit" class="btn btn--big">Start game</button>
+        <button type="button" class="btn btn--ghost" data-action="go" data-to="home">Back</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ================================================================
+       PASS THE DEVICE
+       ================================================================ -->
+  <section id="screen-pass" class="screen pass" hidden aria-labelledby="pass-title">
+    <div class="pass-card">
+      <svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>
+      <p class="eyebrow" id="pass-count"></p>
+      <h2 id="pass-title" tabindex="-1" data-focus>Pass to <span id="pass-name"></span></h2>
+      <p>Hand the device over. Everyone else, stay close: you'll talk about this card together.</p>
+      <button class="btn btn--green btn--big" data-action="draw" id="pass-go">Draw my card</button>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       TURN (filled in by renderTurn)
+       ================================================================ -->
+  <section id="screen-turn" class="screen" hidden aria-live="polite">
+    <div id="turn-stage" class="stage"></div>
+  </section>
+
+  <!-- ================================================================
+       END / REFLECTION
+       ================================================================ -->
+  <section id="screen-end" class="screen" hidden aria-labelledby="end-title">
+    <p class="eyebrow">Game over · Reflection time</p>
+    <h2 id="end-title" tabindex="-1" data-focus>How did you post?</h2>
+    <p class="lede">Every pick was a choice about who's watching. No style here is more fake or more real than another. They're just different ways of being seen.</p>
+    <div id="results" class="results"></div>
+
+    <h2>What we learned together</h2>
+    <ol class="takeaways" id="takeaways"></ol>
+    <p class="note">From our survey of 20 Filipino young adults with dump accounts: <b>8</b> said their dump feels most like the real them, but <b>10</b> also agreed that a dump account is <i>just another performance</i>. Both can be true.</p>
+
+    <h2 class="section">Before you go…</h2>
+    <ol class="questions" id="questions"></ol>
+    <p class="final-q">Which of your accounts is <span>the real you?</span></p>
+
+    <div class="btn-row btn-row--center">
+      <button class="btn" data-action="again">Play again</button>
+      <button class="btn btn--ghost" data-action="go" data-to="setup">New players</button>
+      <button class="btn btn--ghost" data-action="go" data-to="behind">Behind the Game</button>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       BEHIND THE GAME
+       ================================================================ -->
+  <section id="screen-behind" class="screen" hidden aria-labelledby="behind-title">
+    <p class="eyebrow">Behind the Game</p>
+    <h2 id="behind-title" tabindex="-1" data-focus>Curated vs. Unfiltered</h2>
+    <p class="lede">Our research asks what dump accounts reveal about the digital self of Filipino young adults. This game turns that question into choices you make out loud. Here are the ideas behind each card.</p>
+
+    <div class="section">
+      <h2>The big ideas, in plain language</h2>
+      <div class="concepts">
+        <article class="concept">
+          <h3>Front stage &amp; back stage</h3><span class="cite">Goffman, 1959</span>
+          <p>Everyday life is a bit like theater. On the front stage we perform for an audience and stay put-together. Backstage we relax. A main account works like a front stage, and a dump feels like backstage. But a dump still has an audience, so it's still a stage, just a smaller and friendlier one.</p>
+        </article>
+        <article class="concept">
+          <h3>Looking-glass self</h3><span class="cite">Cooley, 1902</span>
+          <p>We see ourselves partly through how we imagine others see us. We picture how we look to them, guess what they think, and feel proud or embarrassed. Online, likes, comments and who follows which account become that mirror.</p>
+        </article>
+        <article class="concept">
+          <h3>Context collapse</h3><span class="cite">Marwick &amp; boyd, 2011</span>
+          <p>Offline, we talk differently to our lola, our prof and our barkada. Online, they can all end up in the same feed. Dump accounts are one way to rebuild those walls, but a screenshot or a share can knock them down again. "Private" doesn't always stay private.</p>
+        </article>
+        <article class="concept">
+          <h3>Self-discrepancy</h3><span class="cite">Higgins, 1987</span>
+          <p>We carry three versions of ourselves: the <b>actual</b> self (who we are), the <b>ideal</b> self (who we want to be) and the <b>ought</b> self (who others expect us to be). A polished main might show the ideal or ought self. Big gaps between them can feel uncomfortable.</p>
+        </article>
+        <article class="concept">
+          <h3>Online disinhibition</h3><span class="cite">Suler, 2004</span>
+          <p>People often say things online they wouldn't say face-to-face. A small, trusted audience like Close Friends lowers our guard even more. That can mean honesty and relief, and sometimes oversharing.</p>
+        </article>
+        <article class="concept">
+          <h3>Plural selves</h3><span class="cite">The idea that ties it together</span>
+          <p>We don't have one "real" self and one fake one. We have many selves, each tuned to an audience. "Main = fake, dump = real" is too simple: a messy dump is also a style, chosen for the people who'll see it.</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>What our survey found</h2>
+      <p>We surveyed <b>20 Filipino young adults who have dump accounts</b>.</p>
+      <div class="stats">
+        <div class="stat"><b>13 of 20</b>limit their dump to Close Friends only.</div>
+        <div class="stat"><b>0 of 20</b>let family follow their dump.</div>
+        <div class="stat"><b>8 of 20</b>said the dump feels most like the real them (5 on a 1–5 scale).</div>
+      </div>
+      <div class="charts" id="charts"></div>
+    </div>
+
+    <div class="section">
+      <h2>In their words</h2>
+      <p class="muted">Anonymous survey responses.</p>
+      <div class="quotes">
+        <blockquote>“Purely performing for external validation.”</blockquote>
+        <blockquote>“Something more unhinged than the typical unhinged posts I put on my main account.”</blockquote>
+        <blockquote>“Neither is more authentic than the other. They're simply different ways of expressing yourself.”</blockquote>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>References</h2>
+      <ul class="refs">
+        <li>Akhmad, M. A., At, M. R., &amp; Muhammad, S. (2024). <i>Reconstructing Generation Z's digital identity: Self-presentation and impression management strategies in second account Instagram.</i></li>
+        <li>Ayuson, A. C. (2019). <i>Is it IG-worthy?: An exploratory study of Finstagram accounts and their contribution to the online self-representation of Filipino users.</i> University of the Philippines College of Mass Communication.</li>
+        <li>Cooley, C. H. (1902). <i>Human nature and the social order.</i> Scribner's.</li>
+        <li>Elyukin, N. (2021). <i>Behind the scenes: Self-presentation on Instagram versus Finsta.</i> SUNY.</li>
+        <li>Goffman, E. (1959). <i>The presentation of self in everyday life.</i> Doubleday.</li>
+        <li>Higgins, E. T. (1987). Self-discrepancy: A theory relating self and affect. <i>Psychological Review, 94</i>(3), 319–340.</li>
+        <li>Kang, J., &amp; Wei, L. (2020). Let me be at my funniest: Instagram users' motivations for using Finsta (a.k.a., fake Instagram). <i>The Social Science Journal.</i></li>
+        <li>Marwick, A. E., &amp; boyd, d. (2011). I tweet honestly, I tweet passionately: Twitter users, context collapse, and the imagined audience. <i>New Media &amp; Society, 13</i>(1), 114–133.</li>
+        <li>Suler, J. (2004). The online disinhibition effect. <i>CyberPsychology &amp; Behavior, 7</i>(3), 321–326.</li>
+        <li>Tao, M., &amp; Ellison, N. B. (2023). “It's your Finsta at the end of the day... kind of”: Understanding emerging adults' self-presentational changes on secondary accounts. <i>Social Media + Society, 9</i>(1).</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>Credits</h2>
+      <p>Made by <b>Mark Gabriel Abenes, Jeniesis Koinz Buela, George Marie Cabrera and Kurt Nehemiah Martin</b> · GEUSELF Y10.</p>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn--ghost" data-action="back">Back</button>
+      <button class="btn" data-action="go" data-to="home">Home</button>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       PRINT CARDS (preview on screen, only thing that prints)
+       ================================================================ -->
+  <section id="screen-print" class="screen" hidden aria-labelledby="print-title">
+    <div class="no-print">
+      <h2 id="print-title" tabindex="-1" data-focus>Print Cards</h2>
+      <p>Prints a rules page plus every scenario, audience and discussion card in a 3×3 cutting grid. In the print dialog choose <b>Save as PDF</b>, turn on <b>Background graphics</b>, and set margins to <b>Default</b>.</p>
+      <div class="btn-row" style="margin-bottom:1.5rem">
+        <button class="btn" data-action="print">Print / Save as PDF</button>
+        <button class="btn btn--ghost" data-action="back">Back</button>
+      </div>
+    </div>
+    <div class="deck">
+      <div class="rules-page">
+        <h2>Main or Dump? · Printable deck</h2>
+        <p>2–6 players (or solo) · 15–30 minutes · Cut along the dashed lines. Made by GEUSELF Y10.</p>
+        <div class="rules-cols">
+          <div>
+            <h3>How to play</h3>
+            <ol>
+              <li>Sort the cards into three piles (Scenario, Audience, Discussion) and shuffle each one.</li>
+              <li>On your turn, draw a <b>Scenario</b> card and read it aloud.</li>
+              <li>Say where you'd post it: <b>Main</b>, <b>Dump</b>, <b>Both</b> or <b>Don't post</b>. Explain why.</li>
+              <li>Every third turn, the player on your left draws an <b>Audience</b> card and reads it. Keep your answer or change it.</li>
+              <li>Draw a <b>Discussion</b> card and talk about it as a group for about a minute.</li>
+              <li>Mark your pick on the tally sheet. Play 2 rounds (short) or 4 (normal).</li>
+            </ol>
+            <h3>Posting styles</h3>
+            <ul id="print-styles"></ul>
+          </div>
+          <div>
+            <h3>Tally sheet</h3>
+            <table class="tally">
+              <tr><th>Name</th><th>Main</th><th>Dump</th><th>Both</th><th>Don't</th><th>Switched</th></tr>
+              <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </table>
+            <h3>Closing questions</h3>
+            <ol id="print-questions"></ol>
+          </div>
+        </div>
+      </div>
+      <div id="deck-sheets"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. CARD DATA: edit these three arrays to change the deck.
+      SCENARIO_CARDS: { category, text }   (category must exist in CATEGORIES)
+      AUDIENCE_CARDS: { who, text }
+      PROMPTS:        { concept, text }
+      Keep at least 24 scenario cards (6 players × 4 cards).
+   ===================================================================== */
+const SCENARIO_CARDS = [
+  { category: 'Academics',    text: `You failed your first major exam.` },
+  { category: 'Academics',    text: `You finished your thesis chapter 10 minutes before the deadline, after no sleep.` },
+  { category: 'Academics',    text: `Your groupmate did nothing, but you both got the same grade.` },
+  { category: 'Academics',    text: `You recited in class, and your prof said “Very good.” Out loud. In front of everyone.` },
+  { category: 'Appearance',   text: `You got a haircut and you hate it.` },
+  { category: 'Appearance',   text: `You took 47 selfies and finally got one good one.` },
+  { category: 'Appearance',   text: `Three pimples showed up the day before your org's photoshoot.` },
+  { category: 'Appearance',   text: `You dressed up for the acquaintance party and you actually look good.` },
+  { category: 'Crushes',      text: `Your crush replied to your story with just “haha.”` },
+  { category: 'Crushes',      text: `You've been left on seen for two days.` },
+  { category: 'Crushes',      text: `You and your partner just hit your 1st anniversary.` },
+  { category: 'Crushes',      text: `You just went through a breakup.` },
+  { category: 'Family',       text: `Your parents had a loud argument at home tonight.` },
+  { category: 'Family',       text: `Your lola finally taught you her secret adobo recipe.` },
+  { category: 'Family',       text: `Your mom asked again when you'll get a “stable” job. You're in 2nd year.` },
+  { category: 'Family',       text: `As the panganay, you spent the whole weekend running family errands.` },
+  { category: 'Achievements', text: `You made the Dean's List.` },
+  { category: 'Achievements', text: `You got your first sweldo from a part-time job.` },
+  { category: 'Achievements', text: `The org event you headed was a success, and people are still talking about it.` },
+  { category: 'Rants',        text: `Two hours on EDSA for what should be a 20-minute ride.` },
+  { category: 'Rants',        text: `Your prof canceled class after you'd already commuted 1.5 hours.` },
+  { category: 'Rants',        text: `Baha na naman. Your socks are wet and you still have three classes.` },
+  { category: '3AM Thoughts', text: `It's 3am and you're wondering if you picked the wrong course.` },
+  { category: '3AM Thoughts', text: `3am: you suddenly remember something embarrassing you did in Grade 4.` },
+  { category: '3AM Thoughts', text: `3am: “Do my friends actually like me, or do they just tolerate me?”` },
+  { category: 'Food',         text: `Pancit canton at 2am, with an egg on top. A masterpiece.` },
+  { category: 'Food',         text: `You finally tried the viral milk tea place. It was mid.` },
+  { category: 'Food',         text: `You cooked sinigang for the first time and it tastes like your mom's.` },
+  { category: 'Occasions',    text: `At the family reunion, a tita greeted you with “Uy, tumaba ka ata?”` },
+  { category: 'Occasions',    text: `Enrollment day: the portal crashed and you got none of your subjects.` },
+];
+
+const AUDIENCE_CARDS = [
+  { who: 'Your tita',         text: `Tita Baby just followed your dump. She's already commented “God bless anak 🙏” on three posts.` },
+  { who: 'A parent',          text: `Your mom found your dump through a mutual and says she's “just checking.”` },
+  { who: 'Your prof',         text: `Your prof follows your main, and they're handling your major subject next sem.` },
+  { who: 'Future employer',   text: `You applied for an internship. HR says they “check socials as part of the process.”` },
+  { who: 'Your crush',        text: `Your crush just followed your main and requested to follow your dump.` },
+  { who: 'Your org head',     text: `Your org president now reposts members' posts on the official org page.` },
+  { who: 'Younger sibling',   text: `Your 12-year-old sibling just made an account and follows everything you post.` },
+  { who: 'The screenshotter', text: `Your close friend, who's on your Close Friends list, is known for screenshotting stories into other GCs.` },
+];
+
+const PROMPTS = [
+  { concept: 'Front stage / back stage (Goffman, 1959)', text: `If Main is your front stage, is Dump really backstage, or is it just a smaller stage with a different audience?` },
+  { concept: 'Front stage / back stage (Goffman, 1959)', text: `Main has a “costume.” What's your dump's costume? Can messy be a costume too?` },
+  { concept: 'Front stage / back stage (Goffman, 1959)', text: `Think of a post that looked effortless. How much effort did it take to look that effortless?` },
+  { concept: 'Looking-glass self (Cooley, 1902)',        text: `Before you post, whose reaction do you picture first?` },
+  { concept: 'Looking-glass self (Cooley, 1902)',        text: `Have you ever deleted a post because it got too few likes? What did you think the likes said about you?` },
+  { concept: 'Looking-glass self (Cooley, 1902)',        text: `If your close friends call you funny on your dump, do you start acting funnier there?` },
+  { concept: 'Context collapse (Marwick & boyd, 2011)',  text: `Your tita, your prof and your best friend all see the same post. Who was it really written for?` },
+  { concept: 'Context collapse (Marwick & boyd, 2011)',  text: `Have you ever seen a Close Friends story end up in a different GC? Can anything online stay private?` },
+  { concept: 'Context collapse (Marwick & boyd, 2011)',  text: `Have you ever made a post that one group loved and another group completely misread?` },
+  { concept: 'Self-discrepancy (Higgins, 1987)',         text: `Does your main show who you are, who you want to be, or who your family expects you to be?` },
+  { concept: 'Self-discrepancy (Higgins, 1987)',         text: `Is there a gap between your main and your actual life right now? How does that gap feel?` },
+  { concept: 'Self-discrepancy (Higgins, 1987)',         text: `Whose expectations show up most in your feed: your parents', your course's, or your friends'?` },
+  { concept: 'Online disinhibition (Suler, 2004)',       text: `Why is a rant easier to post to 15 close friends than to 500 followers?` },
+  { concept: 'Online disinhibition (Suler, 2004)',       text: `What would you post on your dump but never say face-to-face? Why the difference?` },
+  { concept: 'Online disinhibition (Suler, 2004)',       text: `Does a small, trusted audience make you more honest, or just less careful?` },
+];
+
+/* =====================================================================
+   2. OTHER EDITABLE TEXT: posting styles, takeaways, questions, survey
+   ===================================================================== */
+// Posting style = the pick used on at least half a player's cards (unique top); otherwise The Splitter.
+const STYLES = {
+  main:  { name: 'The Curator',      line: `You think about what your feed says as a whole. That's careful storytelling, not faking it.` },
+  dump:  { name: 'The Inner Circle', line: `You save your posts for people who already know you. Even an inner circle is still an audience.` },
+  both:  { name: 'The Open Book',    line: `Same story for everyone. You let your audiences overlap.` },
+  none:  { name: 'The Lurker',       line: `Some moments are just for you. Not posting is a choice about who you are online too.` },
+  split: { name: 'The Splitter',     line: `Different moments, different rooms. You sort each story by who should hear it.` },
+};
+
+const TAKEAWAYS = [
+  { title: 'We are plural selves.',       text: `Each account is tuned to an audience. Being different on Main and Dump is normal. It doesn't make either one fake.` },
+  { title: 'Messy is a style too.',       text: `“Main = fake, dump = real” is too simple. An unfiltered dump is still chosen and shaped for the people who'll see it.` },
+  { title: `Private isn't permanent.`,    text: `A Close Friends post can still go public through one screenshot or one friend sharing it. Every audience can leak into another.` },
+];
+
+const CLOSING_QUESTIONS = [
+  `Which card was the hardest to place? Why?`,
+  `Did an audience card ever change your mind? Who was it, and what does that say about who you post for?`,
+  `Is there something you've never posted anywhere? What keeps it offline?`,
+  `If someone only saw your dump, what would they get wrong about you? What about your main?`,
+];
+
+// Our survey (n = 20). Bars are drawn from these numbers on the Behind the Game page.
+const SURVEY_CHARTS = [
+  { title: 'Platforms used for their dump', of: 20, note: 'out of 20 · some use more than one',
+    rows: [['Instagram', 18], ['X', 4], ['Facebook', 3], ['TikTok', 1]],
+    insight: 'Instagram is home base for most dump accounts.' },
+  { title: 'Why they made a dump', of: 19, note: '19 answered · more than one answer allowed',
+    rows: [['Just for fun', 15], ['To post unfiltered stuff', 13], ['To keep main polished', 9], ['To avoid judgment from family/classmates', 7], ['Privacy from school or future employers', 4], ['Fear of backlash', 1]],
+    insight: 'Fun comes first, but 9 made one specifically to keep their main polished.' },
+  { title: 'Which feels like the real you?', of: 20, note: '1 = main, 5 = dump',
+    rows: [['1 · Main', 4], ['2', 1], ['3', 4], ['4', 3], ['5 · Dump', 8]],
+    insight: 'The dump leans "real" for many, but answers are spread across the whole scale.' },
+  { title: '“A dump account is just another performance”', of: 20, note: 'out of 20',
+    rows: [['Agree', 10], ['Neutral', 4], ['Disagree', 6]],
+    insight: 'Half see the dump as a performance too, which is the idea behind "messy is a style".' },
+  { title: 'Do you worry about screenshots?', of: 20, note: 'out of 20',
+    rows: [['Often', 2], ['Sometimes / rarely', 8], ['Never', 10]],
+    insight: 'Half never worry, even though Close Friends content can travel.' },
+];
+
+/* =====================================================================
+   3. LOOKUPS (labels, icons, avatar colors)
+   ===================================================================== */
+const CHOICES = {
+  main: { label: 'Main',       hint: 'Polished. Public.',        icon: 'sparkle' },
+  dump: { label: 'Dump',       hint: 'messy · close friends lang', icon: 'scribble' },
+  both: { label: 'Both',       hint: 'Same story, both feeds',   icon: 'both' },
+  none: { label: "Don't post", hint: 'Keep it offline',          icon: 'eyeoff' },
+};
+const CATEGORIES = {
+  'Academics':    ['AC',  '#7cc36a'],
+  'Appearance':   ['AP',  '#ffd166'],
+  'Crushes':      ['CR',  '#ff9fb8'],
+  'Family':       ['FAM', '#8ecae6'],
+  'Achievements': ['WIN', '#b5a8ff'],
+  'Rants':        ['RNT', '#ffb4a2'],
+  '3AM Thoughts': ['3AM', '#a0aec0'],
+  'Food':         ['FD',  '#f4a261'],
+  'Occasions':    ['OCC', '#90e0c0'],
+};
+
+/* =====================================================================
+   4. HELPERS
+   ===================================================================== */
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = name => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
+const times = n => `${n} time${n === 1 ? '' : 's'}`;
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* One Instagram-style post card, used for all three card types. */
+function postHTML({ type, avatar, avatarColor, handle, sub, text, extra = '' }) {
+  return `<article class="post post--${type} ${extra}">
+    <header class="post__head">
+      <span class="avatar" style="background:${avatarColor}" aria-hidden="true">${avatar}</span>
+      <span class="post__who"><strong>${esc(handle)}</strong><small>${esc(sub)}</small></span>
+      ${ic('dots')}
+    </header>
+    <div class="post__body"><p>${esc(text)}</p></div>
+    <footer class="post__foot" aria-hidden="true">${ic('heart')}${ic('comment')}${ic('repost')}${ic('send')}${ic('save')}</footer>
+  </article>`;
+}
+const scenarioPost = (c, extra) => {
+  const [abbr, color] = CATEGORIES[c.category] || ['?', '#7cc36a'];
+  return postHTML({ type: 'scenario', avatar: abbr, avatarColor: color, handle: 'Scenario', sub: c.category, text: c.text, extra });
+};
+const audiencePost = (c, extra) => postHTML({ type: 'audience', avatar: ic('users'), avatarColor: '#ffb4a2', handle: 'New follower: ' + c.who, sub: 'Audience card', text: c.text, extra });
+const promptPost = (c, extra) => postHTML({ type: 'prompt', avatar: ic('chat'), avatarColor: '#b5a8ff', handle: 'Group discussion', sub: c.concept, text: c.text, extra });
+
+function barRow(label, value, of) {
+  const pct = of ? Math.round(value / of * 100) : 0;
+  return `<div class="bar"><span>${esc(label)}</span><span class="bar__track"><span class="bar__fill" style="width:${pct}%"></span></span><span class="bar__num">${value}</span></div>`;
+}
+
+/* Posting-style label for a player's counts {main, dump, both, none}. */
+function styleFor(counts) {
+  const r = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const total = r.reduce((s, [, v]) => s + v, 0);
+  return (total && r[0][1] * 2 >= total && r[0][1] > r[1][1]) ? STYLES[r[0][0]] : STYLES.split;
+}
+
+/* =====================================================================
+   5. SCREEN NAVIGATION
+   ===================================================================== */
+let current = 'home', previous = 'home';
+function show(id) {
+  if (id !== current) { previous = current; current = id; }
+  document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + id; });
+  window.scrollTo(0, 0);
+  const h = $('#screen-' + id + ' [data-focus]');
+  if (h) h.focus({ preventScroll: true });   // move keyboard/screen-reader focus to the new heading
+}
+
+/* =====================================================================
+   6. SETUP
+   ===================================================================== */
+const setup = { mode: 'group', perPlayer: 2, names: ['', ''] };
+
+function renderNames() {
+  $('#names').innerHTML = setup.names.map((n, i) => `<li>
+      <label for="name-${i}" class="sr-only">Player ${i + 1} name</label>
+      <input id="name-${i}" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Player ${i + 1}" value="${esc(n)}">
+      ${setup.names.length > 2 ? `<button type="button" class="icon-btn" data-action="remove-player" data-i="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}
+    </li>`).join('');
+  $('[data-action="add-player"]').disabled = setup.names.length >= 6;
+}
+
+$('#names').addEventListener('input', e => { if (e.target.dataset.i) setup.names[+e.target.dataset.i] = e.target.value; });
+$('#setup-form').addEventListener('change', e => {
+  if (e.target.name === 'mode') {
+    setup.mode = e.target.value;
+    $('#names-field').hidden = setup.mode === 'solo';
+    $('#solo-note').hidden = setup.mode !== 'solo';
+  }
+  if (e.target.name === 'length') setup.perPlayer = +e.target.value;
+});
+$('#setup-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const names = setup.mode === 'solo' ? ['You'] : setup.names.map((n, i) => n.trim() || `Player ${i + 1}`);
+  newGame(names, setup.perPlayer);
+});
+
+/* =====================================================================
+   7. GAME STATE + TURN FLOW
+      step: 'pick' → ('audience') → 'result' → next turn
+   ===================================================================== */
+let game = null;
+
+function newGame(names, perPlayer) {
+  const total = names.length * perPlayer;
+  const scen = shuffle(SCENARIO_CARDS.slice()), aud = shuffle(AUDIENCE_CARDS.slice()), pr = shuffle(PROMPTS.slice());
+  // About 1 in 3 turns gets an audience card (at least one per game), spread at random.
+  const audTurns = shuffle([...Array(total).keys()]).slice(0, Math.max(1, Math.round(total / 3)));
+  let a = 0;
+  game = {
+    names, perPlayer, solo: names.length === 1, t: 0, step: 'pick', done: false,
+    players: names.map(name => ({ name, counts: { main: 0, dump: 0, both: 0, none: 0 }, switches: 0, audienceSeen: 0, log: [] })),
+    turns: Array.from({ length: total }, (_, i) => ({
+      player: i % names.length,
+      scenario: scen[i % scen.length],
+      audience: audTurns.includes(i) ? aud[a++ % aud.length] : null,
+      prompt: pr[i % pr.length],
+      first: null, final: null,
+    })),
+  };
+  startTurn();
+}
+
+const turnNow = () => game.turns[game.t];
+
+function startTurn() {
+  if (game.t >= game.turns.length) return showEnd();
+  game.step = 'pick';
+  if (game.solo) return renderTurn();
+  const name = game.players[turnNow().player].name;
+  $('#pass-count').textContent = `Card ${game.t + 1} of ${game.turns.length}`;
+  $('#pass-name').textContent = name;
+  $('#pass-go').textContent = `I'm ${name}. Draw my card`;
+  show('pass');
+}
+
+function choicesHTML(currentPick) {
+  return `<div class="choices" role="group" aria-label="Where do you post it?">${
+    Object.entries(CHOICES).map(([k, c]) => `<button class="choice choice--${k}" data-action="pick" data-pick="${k}"${currentPick ? ` aria-pressed="${k === currentPick}"` : ''}>
+        ${ic(c.icon)}<b>${c.label}</b><small>${c.hint}</small></button>`).join('')
+  }</div>`;
+}
+
+function landedHTML(turn) {
+  const one = k => `<div class="landed landed--${k}">
+      <span class="landed__tag">${ic(CHOICES[k].icon)} ${k === 'none' ? 'Drafts · never posted' : 'Posted to ' + CHOICES[k].label}</span>
+      <p>${esc(turn.scenario.text)}</p></div>`;
+  return turn.final === 'both'
+    ? `<div class="landed-wrap landed-wrap--two deal">${one('main')}${one('dump')}</div>`
+    : `<div class="landed-wrap deal">${one(turn.final)}</div>`;
+}
+
+function sayHTML(turn) {
+  let msg;
+  if (turn.audience && turn.first !== turn.final)
+    msg = `You switched from <b>${CHOICES[turn.first].label}</b> to <b>${CHOICES[turn.final].label}</b>. Tell the group: what about <b>${esc(turn.audience.who.toLowerCase())}</b> changed your mind?`;
+  else if (turn.audience)
+    msg = `You kept <b>${CHOICES[turn.final].label}</b>, even with <b>${esc(turn.audience.who.toLowerCase())}</b> watching. Tell the group why.`;
+  else
+    msg = `Say it out loud: <b>why ${turn.final === 'none' ? 'keep this offline' : 'post it there'}?</b> Who did you picture seeing it?`;
+  return `<div class="say">${ic('mega')}<p>${msg}</p></div>`;
+}
+
+function renderTurn() {
+  const turn = turnNow(), p = game.players[turn.player];
+  const eyebrow = `<p class="eyebrow">${game.solo ? '' : esc(p.name) + ' · '}Card ${game.t + 1} of ${game.turns.length}</p>`;
+  let html;
+  if (game.step === 'pick') {
+    html = `${eyebrow}<h2 tabindex="-1" data-focus>Something just happened…</h2>
+      ${scenarioPost(turn.scenario, 'deal')}
+      <h3 class="ask">Where do you post it?</h3>${choicesHTML(null)}`;
+  } else if (game.step === 'audience') {
+    html = `${eyebrow}<h2 tabindex="-1" data-focus>Plot twist: a new follower!</h2>
+      <p class="center">You picked <b>${CHOICES[turn.first].label}</b> for: “${esc(turn.scenario.text)}”</p>
+      ${audiencePost(turn.audience, 'deal')}
+      <h3 class="ask">Keep your answer or change it?</h3>
+      <p class="center muted">Tap your current pick to keep it.</p>${choicesHTML(turn.first)}`;
+  } else {
+    const last = game.t === game.turns.length - 1;
+    const next = last ? 'See the results' : game.solo ? 'Next card' : `Next: pass to ${esc(game.players[game.turns[game.t + 1].player].name)}`;
+    html = `${eyebrow}<h2 tabindex="-1" data-focus>${turn.final === 'none' ? 'Kept it offline.' : 'Posted!'}</h2>
+      ${landedHTML(turn)}${sayHTML(turn)}
+      <h3 class="center">${game.solo ? 'Think about it' : 'Talk about it together'}</h3>
+      <p class="center"><span class="concept-tag">Concept: ${esc(turn.prompt.concept)}</span></p>
+      ${promptPost(turn.prompt, 'deal deal--2')}
+      <div class="btn-row btn-row--center"><button class="btn btn--big" data-action="next">${next} →</button></div>`;
+  }
+  $('#turn-stage').innerHTML = html;
+  show('turn');
+  $('#turn-stage [data-focus]').focus({ preventScroll: true });
+}
+
+function pick(choice) {
+  const turn = turnNow();
+  if (game.step === 'pick') {
+    turn.first = choice;
+    if (turn.audience) { game.step = 'audience'; return renderTurn(); }
+  } else if (game.step !== 'audience') return;
+  // Final answer: record it.
+  turn.final = choice;
+  const p = game.players[turn.player];
+  p.counts[choice]++;
+  if (turn.audience) p.audienceSeen++;
+  if (turn.first !== choice) p.switches++;
+  p.log.push(turn);
+  game.step = 'result';
+  renderTurn();
+}
+
+/* =====================================================================
+   8. END / REFLECTION SCREEN
+   ===================================================================== */
+function resultHTML(p) {
+  const st = styleFor(p.counts);
+  const switchLine = p.audienceSeen
+    ? `Audience cards: <b>${p.audienceSeen}</b> · made you switch: <b>${times(p.switches)}</b>`
+    : `No audience cards showed up for you this game.`;
+  const log = p.log.map(t => `<li>${esc(t.scenario.text)} → <b>${CHOICES[t.final].label}</b>${
+    t.first !== t.final ? ` <span class="muted">(switched from ${CHOICES[t.first].label} after: ${esc(t.audience.who)})</span>` : ''}</li>`).join('');
+  return `<article class="result">
+    <header class="result__head"><span class="avatar" aria-hidden="true">${esc(p.name.slice(0, 2).toUpperCase())}</span><strong>${esc(p.name)}</strong></header>
+    <div class="result__body">
+      <p class="result__style">${st.name}</p>
+      <p class="result__line">${st.line}</p>
+      ${p.switches ? `<span class="tag">Audience-aware</span>` : ''}
+      <div class="bars">${Object.keys(CHOICES).map(k => barRow(CHOICES[k].label, p.counts[k], p.log.length)).join('')}</div>
+      <p class="muted">${switchLine}</p>
+      <details><summary>See ${esc(p.name)}'s cards</summary><ul class="log">${log}</ul></details>
+    </div>
+  </article>`;
+}
+
+function showEnd() {
+  game.done = true;
+  $('#results').innerHTML = game.players.map(resultHTML).join('');
+  show('end');
+}
+
+/* =====================================================================
+   9. STATIC CONTENT RENDERED ONCE (takeaways, survey, print deck)
+   ===================================================================== */
+function renderStatic() {
+  $('#takeaways').innerHTML = TAKEAWAYS.map(t => `<li><h3>${esc(t.title)}</h3><p>${esc(t.text)}</p></li>`).join('');
+  const qs = CLOSING_QUESTIONS.map(q => `<li>${esc(q)}</li>`).join('');
+  $('#questions').innerHTML = qs;
+  $('#print-questions').innerHTML = qs + `<li><b>Which of your accounts is the real you?</b></li>`;
+  $('#print-styles').innerHTML = ['main', 'dump', 'both', 'none', 'split']
+    .map(k => `<li><b>${STYLES[k].name}</b> (${k === 'split' ? 'no single pick on half your cards' : 'mostly ' + CHOICES[k].label}): ${esc(STYLES[k].line)}</li>`).join('');
+
+  $('#charts').innerHTML = SURVEY_CHARTS.map(c => `<div class="chart">
+      <h3>${esc(c.title)}</h3><p class="muted" style="margin:0;font-size:.85rem">${esc(c.note)}</p>
+      <div class="bars">${c.rows.map(([l, v]) => barRow(l, v, c.of)).join('')}</div>
+      <p class="insight">${esc(c.insight)}</p></div>`).join('');
+
+  // Print deck: every card, 9 per sheet so each sheet is exactly one printed page.
+  const all = [
+    ...SCENARIO_CARDS.map(c => scenarioPost(c)),
+    ...AUDIENCE_CARDS.map(c => audiencePost(c)),
+    ...PROMPTS.map(c => promptPost(c)),
+  ];
+  let sheets = '';
+  for (let i = 0; i < all.length; i += 9)
+    sheets += `<div class="sheet">${all.slice(i, i + 9).map(h => `<div class="cut">${h}</div>`).join('')}</div>`;
+  $('#deck-sheets').innerHTML = sheets;
+}
+
+/* =====================================================================
+   10. BUTTON ACTIONS (one delegated click handler; buttons are native,
+       so Tab + Enter/Space work everywhere)
+   ===================================================================== */
+const ACTIONS = {
+  go: b => show(b.dataset.to),
+  back: () => show(previous),
+  home: () => {
+    if (game && !game.done && !confirm('Leave this game? Your progress will be lost.')) return;
+    if (game && !game.done) game = null;
+    show('home');
+  },
+  'add-player': () => {
+    if (setup.names.length >= 6) return;
+    setup.names.push('');
+    renderNames();
+    $('#name-' + (setup.names.length - 1)).focus();
+  },
+  'remove-player': b => { setup.names.splice(+b.dataset.i, 1); renderNames(); $('#names input').focus(); },
+  draw: () => renderTurn(),
+  pick: b => pick(b.dataset.pick),
+  next: () => { game.t++; startTurn(); },
+  again: () => newGame(game.names, game.perPlayer),
+  print: () => window.print(),
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-action]');
+  if (b && ACTIONS[b.dataset.action]) ACTIONS[b.dataset.action](b);
+});
+
+/* =====================================================================
+   11. START + SELF-CHECKS (results show in the browser console)
+   ===================================================================== */
+renderNames();
+renderStatic();
+
+console.assert(styleFor({ main: 3, dump: 1, both: 0, none: 0 }) === STYLES.main, 'majority → Curator');
+console.assert(styleFor({ main: 2, dump: 1, both: 1, none: 0 }) === STYLES.main, 'exactly half, unique top → Curator');
+console.assert(styleFor({ main: 1, dump: 1, both: 0, none: 0 }) === STYLES.split, 'tie → Splitter');
+console.assert(styleFor({ main: 1, dump: 1, both: 1, none: 1 }) === STYLES.split, 'spread → Splitter');
+console.assert(SCENARIO_CARDS.length >= 24, 'need 24+ scenario cards so 6 players × 4 never repeat');
+console.assert(SCENARIO_CARDS.every(c => CATEGORIES[c.category]), 'every scenario category must be in CATEGORIES');
+</script>
+</body>
+</html>
